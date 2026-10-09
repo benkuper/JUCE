@@ -144,6 +144,11 @@ public:
 */
     void addInt64(int64 value);
 
+    /** Creates a new OSCArgument of type time tag with the given value,
+        and adds it to the OSCMessage object.
+    */
+    void addTimeTag (OSCTimeTag value);
+
     /** Creates a new OSCArgument of type float32 with the given value,
         and adds it to the OSCMessage object.
     */

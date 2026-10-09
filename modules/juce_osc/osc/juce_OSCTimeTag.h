@@ -30,7 +30,7 @@ namespace juce
 /**
     An OSC time tag.
 
-    OSC time tags are part of OSCBundle objects.
+    OSC time tags are used in OSCBundle headers and OSCArgument values.
 
     In accordance with the OSC 1.0 specification, the internal timestamp stored in
     OSCTimeTag uses the same binary format as NTP timestamps. The representation

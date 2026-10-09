@@ -203,6 +203,7 @@ namespace
 	            case OSCTypes::int64:       return OSCArgument (readInt64());
                 case OSCTypes::float32:     return OSCArgument (readFloat32());
                 case OSCTypes::float64:     return OSCArgument (readFloat64());
+                case OSCTypes::timeTag:     return OSCArgument (readTimeTag());
                 case OSCTypes::string:      return OSCArgument (readString());
                 case OSCTypes::blob:        return OSCArgument (readBlob());
                 case OSCTypes::colour:      return OSCArgument (readColour());

@@ -130,6 +130,7 @@ namespace
                 case OSCTypes::int32:       return writeInt32(arg.getInt32());
                 case OSCTypes::int64:       return writeUint64 (arg.getInt64());
                 case OSCTypes::float32:     return writeFloat32 (arg.getFloat32());
+                case OSCTypes::timeTag:     return writeTimeTag (arg.getTimeTag());
                 case OSCTypes::string:      return writeString (arg.getString());
                 case OSCTypes::blob:        return writeBlob (arg.getBlob());
                 case OSCTypes::colour:      return writeColour (arg.getColour());
@@ -875,6 +876,153 @@ public:
 };
 
 static OSCRoundTripTests OSCRoundTripUnitTests;
+
+class OSCTimeTagArgumentTests final : public UnitTest
+{
+public:
+    OSCTimeTagArgumentTests()
+        : UnitTest ("OSC time tag arguments", UnitTestCategories::osc)
+    {}
+
+    void runTest() override
+    {
+        beginTest ("Time tag arguments preserve all 64 bits through copy, move and message APIs");
+        expectEquals (OSCTypes::timeTag, 't');
+        expect (OSCTypes::isSupportedType ('t'));
+
+        for (auto raw : { uint64 (0), uint64 (1), uint64 (0xe123456789abcdefULL),
+                          std::numeric_limits<uint64>::max() })
+        {
+            OSCArgument argument { OSCTimeTag (raw) };
+            expect (argument.isTimeTag());
+            expect (! argument.isInt64());
+            expectEquals (argument.getType(), OSCTypes::timeTag);
+            expectEquals (argument.getTimeTag().getRawTimeTag(), raw);
+            expect (argument.getTimeTag().isImmediately() == (raw == 1));
+
+            OSCArgument copy (argument);
+            OSCArgument moved (std::move (copy));
+            OSCArgument assigned;
+            assigned = moved;
+            expectEquals (assigned.getTimeTag().getRawTimeTag(), raw);
+
+            OSCMessage message ("/time", OSCTimeTag (raw));
+            message.addTimeTag (OSCTimeTag (raw));
+            expectEquals (message.size(), 2);
+            for (const auto& arg : message)
+                expectEquals (arg.getTimeTag().getRawTimeTag(), raw);
+
+            OSCOutputStream output;
+            expect (output.writeMessage (message));
+            auto input = makeInput (output.getData(), output.getDataSize());
+            auto decoded = input.readMessage();
+            expectEquals (decoded.size(), 2);
+            for (const auto& arg : decoded)
+            {
+                expect (arg.isTimeTag());
+                expectEquals (arg.getTimeTag().getRawTimeTag(), raw);
+            }
+            expect (input.isExhausted());
+        }
+
+        // Independent wire fixture: /tuio2/frm f_id time dim source, tags ,itis.
+        const uint8 frame[] = {
+            '/', 't', 'u', 'i', 'o', '2', '/', 'f', 'r', 'm', 0, 0,
+            ',', 'i', 't', 'i', 's', 0, 0, 0,
+            0, 0, 0, 42,
+            0xe1, 0x23, 0x45, 0x67, 0x89, 0xab, 0xcd, 0xef,
+            0x07, 0x80, 0x04, 0x38,
+            's', 'e', 'n', 's', 'o', 'r', 0, 0
+        };
+        const uint64 timestamp = 0xe123456789abcdefULL;
+
+        beginTest ("Read an independently encoded TUIO 2 frame");
+        {
+            auto input = makeInput (frame, sizeof (frame));
+            auto message = input.readMessage();
+            checkFrame (message, timestamp);
+            expect (input.isExhausted());
+        }
+
+        beginTest ("Write the exact TUIO 2 wire format");
+        {
+            OSCMessage message ("/tuio2/frm", 42, OSCTimeTag (timestamp),
+                                int32 (0x07800438), String ("sensor"));
+            OSCOutputStream output;
+            expect (output.writeMessage (message));
+            expectEquals (output.getDataSize(), sizeof (frame));
+            expect (std::memcmp (output.getData(), frame, sizeof (frame)) == 0);
+        }
+
+        beginTest ("Reject every truncated time tag argument");
+        for (size_t bytes = 0; bytes < 8; ++bytes)
+        {
+            auto input = makeInput (frame, 24 + bytes);
+            bool rejected = false;
+            try { input.readMessage(); }
+            catch (const OSCFormatError&) { rejected = true; }
+            expect (rejected);
+        }
+
+        beginTest ("TUIO bundle keeps frame time distinct from bundle time and reads following alive message");
+        {
+            const uint8 header[] = {
+                '#', 'b', 'u', 'n', 'd', 'l', 'e', 0,
+                0, 0, 0, 0, 0, 0, 0, 1,
+                0, 0, 0, sizeof (frame)
+            };
+            const uint8 alive[] = {
+                0, 0, 0, 20,
+                '/', 't', 'u', 'i', 'o', '2', '/', 'a', 'l', 'v', 0, 0,
+                ',', 'i', 0, 0,
+                0, 0, 0, 7
+            };
+            MemoryOutputStream fixture;
+            fixture.write (header, sizeof (header));
+            fixture.write (frame, sizeof (frame));
+            fixture.write (alive, sizeof (alive));
+
+            auto input = makeInput (fixture.getData(), fixture.getDataSize());
+            auto bundle = input.readBundle();
+            expect (bundle.getTimeTag().isImmediately());
+            expectEquals (bundle.size(), 2);
+            checkFrame (bundle[0].getMessage(), timestamp);
+            const auto& aliveMessage = bundle[1].getMessage();
+            expectEquals (aliveMessage.getAddressPattern().toString(), String ("/tuio2/alv"));
+            expectEquals (aliveMessage.size(), 1);
+            expectEquals (aliveMessage[0].getInt32(), 7);
+            expect (input.isExhausted());
+
+            OSCOutputStream output;
+            expect (output.writeBundle (bundle));
+            expectEquals (output.getDataSize(), fixture.getDataSize());
+            expect (std::memcmp (output.getData(), fixture.getData(), fixture.getDataSize()) == 0);
+        }
+    }
+
+private:
+    static OSCInputStream makeInput (const void* data, size_t size)
+    {
+       #if JUCE_IP_AND_PORT_DETECTION
+        return OSCInputStream (data, size, "127.0.0.1", 3333);
+       #else
+        return OSCInputStream (data, size);
+       #endif
+    }
+
+    void checkFrame (const OSCMessage& message, uint64 timestamp)
+    {
+        expectEquals (message.getAddressPattern().toString(), String ("/tuio2/frm"));
+        expectEquals (message.size(), 4);
+        expectEquals (message[0].getInt32(), 42);
+        expect (message[1].isTimeTag());
+        expectEquals (message[1].getTimeTag().getRawTimeTag(), timestamp);
+        expectEquals (message[2].getInt32(), int32 (0x07800438));
+        expectEquals (message[3].getString(), String ("sensor"));
+    }
+};
+
+static OSCTimeTagArgumentTests OSCTimeTagArgumentUnitTests;
 
 #endif
 

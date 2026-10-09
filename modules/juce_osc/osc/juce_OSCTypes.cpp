@@ -32,6 +32,7 @@ const OSCType OSCTypes::I = 'I';
 const OSCType OSCTypes::N = 'N';
 const OSCType OSCTypes::int32 = 'i';
 const OSCType OSCTypes::int64   = 'h';
+const OSCType OSCTypes::timeTag = 't';
 const OSCType OSCTypes::float32 = 'f';
 const OSCType OSCTypes::float64 = 'd';
 const OSCType OSCTypes::string  = 's';

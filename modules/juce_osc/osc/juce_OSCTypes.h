@@ -52,6 +52,7 @@ public:
     static const OSCType N;
     static const OSCType int32;
     static const OSCType int64;
+    static const OSCType timeTag;
     static const OSCType float32;
     static const OSCType float64;
     static const OSCType string;
@@ -66,6 +67,7 @@ public:
             || type == OSCTypes::N
             || type == OSCTypes::int32
             || type == OSCTypes::int64
+            || type == OSCTypes::timeTag
             || type == OSCTypes::float32
             || type == OSCTypes::float64
             || type == OSCTypes::string

@@ -30,8 +30,8 @@ namespace juce
 /**
     An OSC argument.
 
-    An OSC argument is a value of one of the following types: int32, float32, string,
-    or blob (raw binary data).
+    An OSC argument can contain a numeric value, string, blob (raw binary data),
+    colour, time tag, boolean, nil, or impulse.
 
     OSCMessage objects are essentially arrays of OSCArgument objects.
 
@@ -51,6 +51,9 @@ public:
 
     /** Constructs an OSCArgument with type int32 and a given value. */
     OSCArgument(int64 value);
+
+    /** Constructs an OSCArgument with type time tag and a given value. */
+    OSCArgument (OSCTimeTag value);
 
     /** Constructs an OSCArgument with type float32 and a given value. */
     OSCArgument (float value);
@@ -97,6 +100,9 @@ public:
     /** Returns whether the type of the OSCArgument is int64. */
     bool isInt64() const noexcept           { return type == OSCTypes::int64; }
 
+    /** Returns whether the type of the OSCArgument is time tag. */
+    bool isTimeTag() const noexcept         { return type == OSCTypes::timeTag; }
+
     /** Returns whether the type of the OSCArgument is float. */
     bool isFloat32() const noexcept         { return type == OSCTypes::float32; }
 
@@ -126,6 +132,11 @@ public:
     If the type of the OSCArgument is not int64, the behaviour is undefined.
     */
     int64 getInt64() const noexcept;
+
+    /** Returns the value of the OSCArgument as an OSCTimeTag.
+        If the type of the OSCArgument is not time tag, the behaviour is undefined.
+    */
+    OSCTimeTag getTimeTag() const noexcept;
 
     /** Returns the value of the OSCArgument as a float32.
         If the type of the OSCArgument is not float32, the behaviour is undefined.
@@ -167,6 +178,7 @@ private:
     union
     {
         int64 int64Value;
+        uint64 timeTagValue;
         double doubleValue;
     };
 
