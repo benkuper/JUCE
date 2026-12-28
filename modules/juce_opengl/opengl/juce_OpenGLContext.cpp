@@ -1188,12 +1188,17 @@ private:
 
         auto& comp = *getComponent();
 
-       #if JUCE_MAC
-        [[(NSView*) comp.getWindowHandle() window] disableScreenUpdatesUntilFlush];
-       #endif
-
+        // Stop the GL thread before disabling screen updates. flushBuffer on
+        // that thread waits for the window to be flushed, and this function
+        // runs on the message thread, so disabling updates first deadlocks.
         if (auto* oldCachedImage = CachedImage::get (comp))
             oldCachedImage->stop(); // (must stop this before detaching it from the component)
+
+       #if JUCE_MAC
+        if (auto* view = (NSView*) comp.getWindowHandle())
+            if (auto* window = [view window])
+                [window disableScreenUpdatesUntilFlush];
+       #endif
     }
 
     void start()
